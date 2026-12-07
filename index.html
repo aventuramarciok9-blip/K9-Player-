@@ -1,0 +1,1831 @@
+```html
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AutoDrive DSP — Central Multimídia Automotiva</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                        display: ['Orbitron', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            --led-color: #06b6d4;
+            --led-glow: rgba(6, 182, 212, 0.45);
+            --led-soft: rgba(6, 182, 212, 0.14);
+            --screen-brightness: 1;
+        }
+
+        [data-theme="red"] {
+            --led-color: #ef4444;
+            --led-glow: rgba(239, 68, 68, 0.45);
+            --led-soft: rgba(239, 68, 68, 0.14);
+        }
+        [data-theme="green"] {
+            --led-color: #10b981;
+            --led-glow: rgba(16, 185, 129, 0.45);
+            --led-soft: rgba(16, 185, 129, 0.14);
+        }
+        [data-theme="amber"] {
+            --led-color: #f59e0b;
+            --led-glow: rgba(245, 158, 11, 0.45);
+            --led-soft: rgba(245, 158, 11, 0.14);
+        }
+        [data-theme="purple"] {
+            --led-color: #a855f7;
+            --led-glow: rgba(168, 85, 247, 0.45);
+            --led-soft: rgba(168, 85, 247, 0.14);
+        }
+
+        body {
+            background-color: #05070b;
+            color: #f1f5f9;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        #headunit-chassis {
+            filter: brightness(var(--screen-brightness));
+            transition: filter 0.25s ease;
+        }
+
+        .led-text { color: var(--led-color); }
+        .led-bg { background-color: var(--led-color); }
+        .led-border { border-color: var(--led-color); }
+        .led-soft-bg { background-color: var(--led-soft); }
+        .led-shadow { box-shadow: 0 0 18px var(--led-glow); }
+        .led-text-glow { text-shadow: 0 0 12px var(--led-glow); }
+
+        /* Fader estilo Mesa de Som */
+        input[type="range"].mixer-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"].mixer-slider::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 999px;
+            background: #1e293b;
+            border: 1px solid #334155;
+        }
+        input[type="range"].mixer-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--led-color);
+            border: 2px solid #0f172a;
+            margin-top: -7px;
+            box-shadow: 0 0 10px var(--led-glow);
+            transition: transform 0.1s ease;
+        }
+        input[type="range"].mixer-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+
+        /* Vertical EQ Fader */
+        .eq-fader-wrapper {
+            position: relative;
+            width: 36px;
+            height: 165px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        input[type="range"].eq-vertical {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 155px;
+            height: 28px;
+            background: transparent;
+            transform: rotate(-90deg);
+            cursor: pointer;
+        }
+        input[type="range"].eq-vertical::-webkit-slider-runnable-track {
+            height: 6px;
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 4px;
+        }
+        input[type="range"].eq-vertical::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 24px;
+            border-radius: 4px;
+            background: linear-gradient(180deg, #f8fafc 0%, #94a3b8 100%);
+            border: 1px solid #020617;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.8), 0 0 8px var(--led-glow);
+            margin-top: -10px;
+        }
+
+        /* Scrollbars personalizados */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #090d16; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--led-color); }
+
+        /* Animação do disco girando */
+        @keyframes spinSlow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .disc-spinning {
+            animation: spinSlow 9s linear infinite;
+        }
+        .disc-paused {
+            animation-play-state: paused;
+        }
+
+        /* Dropzone active */
+        .drop-active {
+            border-color: var(--led-color) !important;
+            background-color: var(--led-soft) !important;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-1 sm:p-3 md:p-5">
+
+    <!-- Inputs ocultos para seleção de arquivos e pastas -->
+    <input type="file" id="file-input" accept="audio/*" multiple class="hidden">
+    <input type="file" id="folder-input" webkitdirectory directory multiple class="hidden">
+
+    <!-- CHASSIS CENTRAL MULTIMÍDIA AUTOMOTIVA -->
+    <div id="headunit-chassis" class="w-full max-w-[1380px] bg-[#0a0e17] border-2 border-slate-800/90 rounded-2xl sm:rounded-3xl shadow-[0_25px_70px_rgba(0,0,0,0.9)] overflow-hidden flex flex-col">
+
+        <!-- BARRA SUPERIOR DE STATUS DO CARRO (Android Auto / CarPlay Style) -->
+        <header class="bg-[#070a11] border-b border-slate-800/80 px-4 py-2.5 flex items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-3">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full led-bg animate-pulse"></span>
+                    <span class="font-display font-bold tracking-wider text-sm led-text led-text-glow">AUTODRIVE DSP</span>
+                </div>
+                <span class="hidden sm:inline-block px-2 py-0.5 rounded bg-slate-900 border border-slate-800 font-mono text-[11px] text-slate-400">
+                    32-BIT FLOAT AUDIO ENGINE
+                </span>
+            </div>
+
+            <!-- Indicadores Centrais: Bluetooth, 5G, Temperatura, Bateria -->
+            <div class="hidden md:flex items-center gap-5 font-mono text-slate-400 text-[11px]">
+                <span class="flex items-center gap-1.5 text-emerald-400"><i class="fa-brands fa-bluetooth-b"></i> CONECTADO</span>
+                <span class="flex items-center gap-1.5"><i class="fa-solid fa-signal led-text"></i> 5G</span>
+                <span class="flex items-center gap-1.5"><i class="fa-solid fa-temperature-half text-amber-400"></i> 24°C</span>
+                <span class="flex items-center gap-1.5"><i class="fa-solid fa-car-battery led-text"></i> 14.2V</span>
+            </div>
+
+            <!-- Relógio Digital & Acesso Rápido dB -->
+            <div class="flex items-center gap-3">
+                <div id="top-db-badge" class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 font-mono font-bold text-[11px] led-text">
+                    -6.0 dB
+                </div>
+                <div class="text-right font-mono">
+                    <div id="digital-clock" class="text-sm sm:text-base font-bold text-slate-100 leading-none">20:03</div>
+                    <div id="digital-date" class="text-[10px] text-slate-500">DOM, 06 DEZ</div>
+                </div>
+            </div>
+        </header>
+
+        <!-- CORPO PRINCIPAL DA MULTIMÍDIA (Sidebar Esquerda + Tela Dinâmica + Dock Volume dB) -->
+        <div class="flex-1 flex flex-col lg:flex-row min-h-[600px]">
+
+            <!-- BARRA LATERAL / INFERIOR DE NAVEGAÇÃO RÁPIDA (CarPlay Dock) -->
+            <nav class="bg-[#070a11] border-b lg:border-b-0 lg:border-r border-slate-800/80 px-2 py-2 lg:py-5 lg:w-24 flex lg:flex-col items-center justify-around lg:justify-between shrink-0 z-20">
+                <div class="flex lg:flex-col items-center gap-1.5 sm:gap-3 w-full justify-around">
+                    <button onclick="switchView('player')" id="nav-player" class="nav-btn group flex flex-col items-center justify-center w-16 h-14 sm:w-20 sm:h-16 rounded-2xl led-soft-bg border led-border led-text transition">
+                        <i class="fa-solid fa-compact-disc text-lg sm:text-xl mb-1"></i>
+                        <span class="text-[10px] font-semibold">Player</span>
+                    </button>
+
+                    <button onclick="switchView('folders')" id="nav-folders" class="nav-btn group flex flex-col items-center justify-center w-16 h-14 sm:w-20 sm:h-16 rounded-2xl bg-slate-900/60 border border-transparent text-slate-400 hover:text-slate-100 hover:bg-slate-800/80 transition">
+                        <i class="fa-solid fa-folder-open text-lg sm:text-xl mb-1"></i>
+                        <span class="text-[10px] font-semibold">Pastas</span>
+                    </button>
+
+                    <button onclick="switchView('mixer')" id="nav-mixer" class="nav-btn group flex flex-col items-center justify-center w-16 h-14 sm:w-20 sm:h-16 rounded-2xl bg-slate-900/60 border border-transparent text-slate-400 hover:text-slate-100 hover:bg-slate-800/80 transition">
+                        <i class="fa-solid fa-sliders text-lg sm:text-xl mb-1"></i>
+                        <span class="text-[10px] font-semibold">Mesa EQ</span>
+                    </button>
+
+                    <button onclick="switchView('settings')" id="nav-settings" class="nav-btn group flex flex-col items-center justify-center w-16 h-14 sm:w-20 sm:h-16 rounded-2xl bg-slate-900/60 border border-transparent text-slate-400 hover:text-slate-100 hover:bg-slate-800/80 transition">
+                        <i class="fa-solid fa-gear text-lg sm:text-xl mb-1"></i>
+                        <span class="text-[10px] font-semibold">Ajustes</span>
+                    </button>
+                </div>
+
+                <!-- Botão Rápido Adicionar Músicas -->
+                <button onclick="document.getElementById('file-input').click()" title="Carregar Arquivos MP3/WAV/FLAC" class="hidden lg:flex flex-col items-center justify-center w-20 h-16 rounded-2xl bg-slate-900 border border-slate-700/80 text-slate-300 hover:border-slate-500 transition">
+                    <i class="fa-solid fa-file-audio text-lg mb-1 led-text"></i>
+                    <span class="text-[10px] font-semibold">+ Áudio</span>
+                </button>
+            </nav>
+
+            <!-- ÁREA DE CONTEÚDO CENTRAL -->
+            <main id="drop-zone" class="flex-1 p-3 sm:p-5 overflow-y-auto relative flex flex-col justify-between bg-gradient-to-br from-[#0b101b] via-[#090d16] to-[#06090f]">
+
+                <!-- ==================== VIEW 1: PLAYER PRINCIPAL ==================== -->
+                <section id="view-player" class="space-y-4">
+                    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+
+                        <!-- Coluna Esquerda: Capa / Vinil + Metadados + Controles Grandes -->
+                        <div class="xl:col-span-7 bg-slate-900/50 border border-slate-800/80 rounded-2xl p-4 sm:p-6 flex flex-col justify-between relative overflow-hidden">
+                            <div class="flex flex-col sm:flex-row items-center gap-5">
+                                <!-- Capa / Disco Giratório -->
+                                <div class="relative w-36 h-36 sm:w-44 sm:h-44 shrink-0 flex items-center justify-center">
+                                    <div class="absolute inset-0 rounded-full led-soft-bg blur-xl"></div>
+                                    <div id="album-disc" class="w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-gradient-to-tr from-slate-950 via-slate-800 to-slate-900 border-4 border-slate-700/80 shadow-2xl flex items-center justify-center relative disc-spinning disc-paused">
+                                        <!-- Sulcos do vinil -->
+                                        <div class="w-28 h-28 sm:w-36 sm:h-36 rounded-full border border-slate-700/40 flex items-center justify-center">
+                                            <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full border border-slate-700/40 flex items-center justify-center">
+                                                <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-full led-bg flex items-center justify-center shadow-inner">
+                                                    <div class="w-3.5 h-3.5 rounded-full bg-slate-950"></div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <!-- Badge de Formato -->
+                                    <span id="track-format-badge" class="absolute -bottom-1 right-1 px-2.5 py-0.5 rounded-full bg-slate-950 border led-border font-mono text-[10px] font-bold led-text">
+                                        SYNTH DSP
+                                    </span>
+                                </div>
+
+                                <!-- Informações da Faixa -->
+                                <div class="flex-1 text-center sm:text-left min-w-0 w-full">
+                                    <div class="flex items-center justify-center sm:justify-start gap-2 mb-1.5">
+                                        <span id="player-folder-tag" class="px-2.5 py-0.5 rounded-md bg-slate-800 text-slate-300 font-mono text-[11px] truncate max-w-[200px]">
+                                            <i class="fa-solid fa-folder mr-1 led-text"></i> Demonstração DSP
+                                        </span>
+                                        <button onclick="toggleFavoriteCurrent()" id="btn-fav-current" class="w-7 h-7 rounded-lg bg-slate-800/80 hover:bg-slate-700 flex items-center justify-center text-slate-400 transition" title="Favoritar Música">
+                                            <i class="fa-regular fa-heart"></i>
+                                        </button>
+                                    </div>
+
+                                    <h1 id="player-title" class="text-xl sm:text-2xl font-bold text-white truncate mb-1">
+                                        Selecione ou Toque uma Faixa
+                                    </h1>
+                                    <p id="player-artist" class="text-sm text-slate-400 truncate mb-3">
+                                        AutoDrive Synth Engine
+                                    </p>
+
+                                    <!-- Metadados Técnicos -->
+                                    <div id="metadata-bar" class="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-[11px] font-mono text-slate-400">
+                                        <span class="px-2 py-0.5 rounded bg-slate-950/80 border border-slate-800">48 kHz</span>
+                                        <span class="px-2 py-0.5 rounded bg-slate-950/80 border border-slate-800">EQ: <strong id="active-eq-label" class="led-text">Flat</strong></span>
+                                        <span id="limiter-indicator" class="px-2 py-0.5 rounded bg-slate-950/80 border border-slate-800 text-emerald-400">LIMITER ON</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Barra de Progresso Touch-Friendly -->
+                            <div class="mt-6 space-y-1.5">
+                                <input type="range" id="progress-slider" min="0" max="100" value="0" step="0.1" class="mixer-slider w-full">
+                                <div class="flex justify-between font-mono text-xs text-slate-400">
+                                    <span id="time-current">00:00</span>
+                                    <span id="time-total">00:00</span>
+                                </div>
+                            </div>
+
+                            <!-- Controles Grandes Automotivos -->
+                            <div class="mt-5 grid grid-cols-5 gap-2 sm:gap-3 items-center">
+                                <button onclick="toggleShuffle()" id="btn-shuffle" class="h-14 rounded-2xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700/60 flex items-center justify-center text-slate-400 text-lg transition active:scale-95" title="Modo Aleatório">
+                                    <i class="fa-solid fa-shuffle"></i>
+                                </button>
+
+                                <button onclick="prevTrack()" class="h-14 sm:h-16 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-white text-xl transition active:scale-95" title="Faixa Anterior">
+                                    <i class="fa-solid fa-backward-step"></i>
+                                </button>
+
+                                <button onclick="togglePlay()" id="btn-play" class="h-16 sm:h-20 rounded-2xl led-bg text-slate-950 font-bold text-2xl sm:text-3xl flex items-center justify-center led-shadow transition transform active:scale-95" title="Reproduzir / Pausar">
+                                    <i id="play-pause-icon" class="fa-solid fa-play ml-1"></i>
+                                </button>
+
+                                <button onclick="nextTrack()" class="h-14 sm:h-16 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-white text-xl transition active:scale-95" title="Próxima Faixa">
+                                    <i class="fa-solid fa-forward-step"></i>
+                                </button>
+
+                                <button onclick="cycleRepeat()" id="btn-repeat" class="h-14 rounded-2xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700/60 flex items-center justify-center text-slate-400 text-lg transition active:scale-95 relative" title="Repetir">
+                                    <i class="fa-solid fa-repeat"></i>
+                                    <span id="repeat-one-badge" class="hidden absolute top-2 right-2 text-[9px] font-bold led-text">1</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Coluna Direita: Playlist Rápida da Pasta Ativa -->
+                        <div class="xl:col-span-5 bg-slate-900/50 border border-slate-800/80 rounded-2xl p-4 flex flex-col h-[390px] sm:h-[420px]">
+                            <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-800">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <i class="fa-solid fa-list-music led-text"></i>
+                                    <h2 id="quick-playlist-title" class="font-bold text-sm truncate">Todas as Músicas</h2>
+                                    <span id="quick-playlist-count" class="px-2 py-0.5 rounded-full bg-slate-800 font-mono text-[11px] text-slate-300">0</span>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <button onclick="document.getElementById('file-input').click()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition" title="Adicionar Arquivos">
+                                        <i class="fa-solid fa-plus led-text mr-1"></i>MP3
+                                    </button>
+                                    <button onclick="document.getElementById('folder-input').click()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition" title="Carregar Pasta">
+                                        <i class="fa-solid fa-folder-plus led-text"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Barra de Busca Rápida -->
+                            <div class="my-2.5 relative">
+                                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+                                <input type="text" id="search-input" oninput="renderPlaylist()" placeholder="Buscar música ou artista..." class="w-full bg-slate-950/80 border border-slate-800 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-slate-600">
+                            </div>
+
+                            <!-- Lista de Faixas -->
+                            <div id="player-playlist-list" class="flex-1 overflow-y-auto space-y-1.5 pr-1">
+                                <!-- Renderizado via JS -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Analisador de Espectro + Medidor VU Estéreo (L / R) -->
+                    <div class="bg-slate-900/50 border border-slate-800/80 rounded-2xl p-3 sm:p-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                            <div class="flex items-center gap-2 text-xs font-mono text-slate-400">
+                                <i class="fa-solid fa-wave-square led-text"></i>
+                                <span>ANALISADOR DE ESPECTRO REALTIME (FFT)</span>
+                            </div>
+                            <!-- Medidores VU em dB -->
+                            <div class="flex items-center gap-4 font-mono text-[11px]">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-slate-400">L</span>
+                                    <div class="w-24 sm:w-32 h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800 p-0.5">
+                                        <div id="vu-bar-l" class="h-full bg-gradient-to-r from-emerald-500 via-amber-400 to-red-500 rounded-full transition-all duration-75" style="width: 0%"></div>
+                                    </div>
+                                    <span id="vu-db-l" class="w-12 text-right text-slate-400">-∞ dB</span>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-slate-400">R</span>
+                                    <div class="w-24 sm:w-32 h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800 p-0.5">
+                                        <div id="vu-bar-r" class="h-full bg-gradient-to-r from-emerald-500 via-amber-400 to-red-500 rounded-full transition-all duration-75" style="width: 0%"></div>
+                                    </div>
+                                    <span id="vu-db-r" class="w-12 text-right text-slate-400">-∞ dB</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="w-full h-24 sm:h-28 bg-[#05080f] rounded-xl border border-slate-800/90 overflow-hidden">
+                            <canvas id="spectrum-canvas" class="w-full h-full block"></canvas>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== VIEW 2: PASTAS E BIBLIOTECA ==================== -->
+                <section id="view-folders" class="hidden space-y-4">
+                    <div class="bg-slate-900/50 border border-slate-800/80 rounded-2xl p-4 sm:p-5">
+                        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800">
+                            <div>
+                                <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                                    <i class="fa-solid fa-folder-tree led-text"></i>
+                                    <span>Pastas Individuais & Gerenciador de Mídia</span>
+                                </h2>
+                                <p class="text-xs text-slate-400">Arraste arquivos/pastas de áudio para cá ou importe do seu dispositivo</p>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button onclick="openCreateFolderModal()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+                                    <i class="fa-solid fa-folder-plus led-text mr-1.5"></i>Nova Pasta
+                                </button>
+                                <button onclick="document.getElementById('file-input').click()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+                                    <i class="fa-solid fa-file-audio led-text mr-1.5"></i>Carregar Arquivos
+                                </button>
+                                <button onclick="document.getElementById('folder-input').click()" class="px-3.5 py-2 rounded-xl led-bg text-slate-950 font-bold text-xs led-shadow transition">
+                                    <i class="fa-solid fa-upload mr-1.5"></i>Importar Pasta
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Grid de Pastas -->
+                        <div id="folders-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 my-4">
+                            <!-- Renderizado via JS -->
+                        </div>
+
+                        <!-- Conteúdo da Pasta Selecionada + Ordenação -->
+                        <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3 sm:p-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                <div class="flex items-center gap-2">
+                                    <span id="folder-detail-title" class="font-bold text-sm text-white">Todas as Músicas</span>
+                                    <span id="folder-detail-count" class="px-2 py-0.5 rounded-full bg-slate-800 font-mono text-xs led-text">0 faixas</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <select id="sort-select" onchange="sortTracks(this.value)" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 focus:outline-none">
+                                        <option value="default">Ordem Padrão</option>
+                                        <option value="title-asc">Título (A - Z)</option>
+                                        <option value="title-desc">Título (Z - A)</option>
+                                        <option value="artist">Artista</option>
+                                    </select>
+                                    <button onclick="playFolderAll()" class="px-3 py-1.5 rounded-lg led-soft-bg border led-border led-text text-xs font-semibold hover:opacity-90 transition">
+                                        <i class="fa-solid fa-play mr-1"></i>Tocar Pasta
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="overflow-x-auto max-h-[290px] overflow-y-auto">
+                                <table class="w-full text-left text-xs">
+                                    <thead class="bg-slate-900/90 text-slate-400 font-mono uppercase text-[10px] sticky top-0">
+                                        <tr>
+                                            <th class="p-2.5 w-10">#</th>
+                                            <th class="p-2.5">Faixa / Artista</th>
+                                            <th class="p-2.5 hidden sm:table-cell">Pasta</th>
+                                            <th class="p-2.5">Duração</th>
+                                            <th class="p-2.5 text-right">Ações</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="folders-track-tbody" class="divide-y divide-slate-800/60">
+                                        <!-- Renderizado via JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== VIEW 3: MESA DE SOM & EQUALIZADOR 10 BANDAS ==================== -->
+                <section id="view-mixer" class="hidden space-y-4">
+                    <div class="bg-slate-900/50 border border-slate-800/80 rounded-2xl p-4 sm:p-5">
+                        <!-- Cabeçalho da Mesa e Presets -->
+                        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800">
+                            <div>
+                                <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                                    <i class="fa-solid fa-sliders led-text"></i>
+                                    <span>Mesa de Som & Equalizador Gráfico 10 Bandas</span>
+                                </h2>
+                                <p class="text-xs text-slate-400">Processamento DSP em tempo real (-12 dB a +12 dB)</p>
+                            </div>
+
+                            <!-- Seletor de Presets -->
+                            <div class="flex flex-wrap items-center gap-1.5" id="eq-presets-container">
+                                <!-- Botões de Preset gerados via JS -->
+                            </div>
+                        </div>
+
+                        <!-- Grid Principal: 10 Bandas EQ + Controles de Mesa Automotiva -->
+                        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 mt-4">
+
+                            <!-- Equalizador 10 Bandas -->
+                            <div class="xl:col-span-8 bg-[#060911] border border-slate-800/90 rounded-2xl p-4 overflow-x-auto">
+                                <div class="flex items-center justify-between mb-3">
+                                    <span class="font-mono text-xs text-slate-400">CURVA DE FREQUÊNCIA (31Hz — 16kHz)</span>
+                                    <button onclick="applyEqPreset('Flat')" class="text-xs led-text hover:underline font-mono">Resetar Flat (0 dB)</button>
+                                </div>
+                                <div id="eq-bands-container" class="flex items-center justify-between min-w-[540px] gap-1 pt-2 pb-1">
+                                    <!-- 10 Faders gerados via JS -->
+                                </div>
+                            </div>
+
+                            <!-- Controles de Mesa de Som & Cabine Automotiva -->
+                            <div class="xl:col-span-4 bg-[#060911] border border-slate-800/90 rounded-2xl p-4 flex flex-col justify-between space-y-4">
+                                <div class="space-y-3.5">
+                                    <!-- Pré-Amplificação (Pre-Amp dB) -->
+                                    <div>
+                                        <div class="flex justify-between text-xs font-mono mb-1">
+                                            <span class="text-slate-300">PRÉ-AMP GANHO</span>
+                                            <span id="preamp-val" class="led-text font-bold">0.0 dB</span>
+                                        </div>
+                                        <input type="range" id="preamp-slider" min="-12" max="12" step="0.5" value="0" oninput="setPreAmp(this.value)" class="mixer-slider w-full">
+                                    </div>
+
+                                    <!-- Bass Boost Automotivo -->
+                                    <div>
+                                        <div class="flex justify-between text-xs font-mono mb-1">
+                                            <span class="text-slate-300">BASS BOOST (SUB)</span>
+                                            <span id="bassboost-val" class="led-text font-bold">0.0 dB</span>
+                                        </div>
+                                        <input type="range" id="bassboost-slider" min="0" max="15" step="0.5" value="0" oninput="setBassBoost(this.value)" class="mixer-slider w-full">
+                                    </div>
+
+                                    <!-- Balanço Estéreo (Left / Right) -->
+                                    <div>
+                                        <div class="flex justify-between text-xs font-mono mb-1">
+                                            <span class="text-slate-300">BALANÇO (L / R)</span>
+                                            <span id="balance-val" class="led-text font-bold">Centro (0)</span>
+                                        </div>
+                                        <input type="range" id="balance-slider" min="-1" max="1" step="0.05" value="0" oninput="setBalance(this.value)" class="mixer-slider w-full">
+                                    </div>
+
+                                    <!-- Fader Automotivo (Front / Rear) -->
+                                    <div>
+                                        <div class="flex justify-between text-xs font-mono mb-1">
+                                            <span class="text-slate-300">FADER (FRONT / REAR)</span>
+                                            <span id="fader-val" class="led-text font-bold">Centro (0)</span>
+                                        </div>
+                                        <input type="range" id="fader-slider" min="-1" max="1" step="0.05" value="0" oninput="setFader(this.value)" class="mixer-slider w-full">
+                                    </div>
+                                </div>
+
+                                <!-- Diagrama Visual da Cabine do Carro (Fader + Balance) -->
+                                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-3">
+                                    <div class="text-[11px] text-slate-400 space-y-1">
+                                        <div class="font-bold text-slate-200">Palco Sonoro</div>
+                                        <div>Frente: <span id="cabin-front-pct" class="font-mono led-text">50%</span></div>
+                                        <div>Traseira: <span id="cabin-rear-pct" class="font-mono led-text">50%</span></div>
+                                    </div>
+                                    <!-- Mini Diagrama do Carro -->
+                                    <div class="relative w-20 h-28 rounded-2xl border-2 border-slate-700 bg-slate-900/90 flex items-center justify-center">
+                                        <!-- Para-brisa -->
+                                        <div class="absolute top-2 w-12 h-3 rounded-t-lg border-t-2 border-slate-600"></div>
+                                        <!-- 4 Alto-falantes -->
+                                        <span class="absolute top-4 left-1.5 w-2 h-2 rounded-full led-bg opacity-75"></span>
+                                        <span class="absolute top-4 right-1.5 w-2 h-2 rounded-full led-bg opacity-75"></span>
+                                        <span class="absolute bottom-4 left-1.5 w-2 h-2 rounded-full led-bg opacity-75"></span>
+                                        <span class="absolute bottom-4 right-1.5 w-2 h-2 rounded-full led-bg opacity-75"></span>
+                                        <!-- Ponto Focal -->
+                                        <div id="cabin-focus-dot" class="w-4 h-4 rounded-full led-bg led-shadow border-2 border-white transition-all duration-75" style="transform: translate(0px, 0px);"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== VIEW 4: MENU DE CONFIGURAÇÕES COMPLETO ==================== -->
+                <section id="view-settings" class="hidden space-y-4">
+                    <div class="bg-slate-900/50 border border-slate-800/80 rounded-2xl p-4 sm:p-6">
+                        <div class="flex items-center justify-between pb-4 border-b border-slate-800 mb-5">
+                            <div>
+                                <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                                    <i class="fa-solid fa-sliders led-text"></i>
+                                    <span>Configurações do Sistema & Áudio DSP</span>
+                                </h2>
+                                <p class="text-xs text-slate-400">Personalize iluminação, processamento dinâmico e comportamento do player</p>
+                            </div>
+                            <button onclick="resetAllSettings()" class="px-3.5 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/40 text-red-400 text-xs font-semibold transition">
+                                <i class="fa-solid fa-rotate-left mr-1.5"></i>Resetar Tudo
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <!-- Coluna 1: Configurações de Áudio -->
+                            <div class="bg-[#060911] border border-slate-800 rounded-2xl p-4 space-y-4">
+                                <h3 class="text-xs font-mono uppercase tracking-wider led-text font-bold flex items-center gap-2">
+                                    <i class="fa-solid fa-volume-high"></i> Processamento de Áudio
+                                </h3>
+
+                                <!-- Crossfade entre faixas -->
+                                <div>
+                                    <div class="flex justify-between text-xs mb-1">
+                                        <span class="text-slate-300 font-medium">Crossfade entre Faixas</span>
+                                        <span id="setting-crossfade-val" class="font-mono led-text font-bold">0s</span>
+                                    </div>
+                                    <input type="range" id="setting-crossfade" min="0" max="10" step="1" value="0" oninput="updateSetting('crossfade', this.value)" class="mixer-slider w-full">
+                                    <p class="text-[11px] text-slate-500 mt-0.5">Transição suave de volume ao trocar de música</p>
+                                </div>
+
+                                <!-- Compressor Dinâmico / Limitador -->
+                                <div class="flex items-center justify-between pt-2 border-t border-slate-800/80">
+                                    <div>
+                                        <div class="text-xs font-medium text-slate-200">Limitador & Normalização DSP</div>
+                                        <div class="text-[11px] text-slate-500">Evita distorção (clipping) em volumes altos</div>
+                                    </div>
+                                    <label class="relative inline-flex items-center cursor-pointer">
+                                        <input type="checkbox" id="setting-compressor" checked onchange="updateSetting('compressor', this.checked)" class="sr-only peer">
+                                        <div class="w-11 h-6 bg-slate-800 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-500"></div>
+                                    </label>
+                                </div>
+
+                                <!-- Taxa de Atualização do Espectro -->
+                                <div class="pt-2 border-t border-slate-800/80">
+                                    <label class="block text-xs font-medium text-slate-200 mb-1.5">Taxa de Atualização do Espectro</label>
+                                    <select id="setting-fps" onchange="updateSetting('fps', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none">
+                                        <option value="60">60 FPS (Alta Fluidez)</option>
+                                        <option value="30">30 FPS (Economia de Energia)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Coluna 2: Interface e Iluminação LED -->
+                            <div class="bg-[#060911] border border-slate-800 rounded-2xl p-4 space-y-4">
+                                <h3 class="text-xs font-mono uppercase tracking-wider led-text font-bold flex items-center gap-2">
+                                    <i class="fa-solid fa-palette"></i> Iluminação LED & Tela
+                                </h3>
+
+                                <!-- Tema LED do Painel -->
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-200 mb-2">Cor de Iluminação do Painel</label>
+                                    <div class="grid grid-cols-5 gap-2">
+                                        <button onclick="setLedTheme('cyan')" class="h-10 rounded-xl bg-cyan-500/20 border-2 border-cyan-400 flex items-center justify-center text-[10px] font-bold text-cyan-300 transition">Azul</button>
+                                        <button onclick="setLedTheme('red')" class="h-10 rounded-xl bg-red-500/20 border-2 border-red-500 flex items-center justify-center text-[10px] font-bold text-red-300 transition">Sport</button>
+                                        <button onclick="setLedTheme('green')" class="h-10 rounded-xl bg-emerald-500/20 border-2 border-emerald-500 flex items-center justify-center text-[10px] font-bold text-emerald-300 transition">Matrix</button>
+                                        <button onclick="setLedTheme('amber')" class="h-10 rounded-xl bg-amber-500/20 border-2 border-amber-500 flex items-center justify-center text-[10px] font-bold text-amber-300 transition">Âmbar</button>
+                                        <button onclick="setLedTheme('purple')" class="h-10 rounded-xl bg-purple-500/20 border-2 border-purple-500 flex items-center justify-center text-[10px] font-bold text-purple-300 transition">Cyber</button>
+                                    </div>
+                                </div>
+
+                                <!-- Brilho da Tela / Modo Noturno -->
+                                <div class="pt-2 border-t border-slate-800/80">
+                                    <div class="flex justify-between text-xs mb-1">
+                                        <span class="text-slate-300 font-medium">Brilho da Tela (Modo Noturno)</span>
+                                        <span id="setting-brightness-val" class="font-mono led-text font-bold">100%</span>
+                                    </div>
+                                    <input type="range" id="setting-brightness" min="40" max="100" step="5" value="100" oninput="updateSetting('brightness', this.value)" class="mixer-slider w-full">
+                                </div>
+
+                                <!-- Exibir Metadados Técnicos -->
+                                <div class="flex items-center justify-between pt-2 border-t border-slate-800/80">
+                                    <div>
+                                        <div class="text-xs font-medium text-slate-200">Exibir Metadados Técnicos</div>
+                                        <div class="text-[11px] text-slate-500">Mostra taxa de amostragem, EQ e limiter no visor</div>
+                                    </div>
+                                    <label class="relative inline-flex items-center cursor-pointer">
+                                        <input type="checkbox" id="setting-metadata" checked onchange="updateSetting('metadata', this.checked)" class="sr-only peer">
+                                        <div class="w-11 h-6 bg-slate-800 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-500"></div>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+            </main>
+
+            <!-- DOCK DIREITO DE VOLUME MASTER EM ESCALA REAL dB -->
+            <aside class="bg-[#070a11] border-t lg:border-t-0 lg:border-l border-slate-800/80 p-3 lg:p-4 lg:w-44 flex lg:flex-col items-center justify-between gap-3 shrink-0">
+                <div class="text-center">
+                    <div class="text-[10px] font-mono uppercase tracking-widest text-slate-400">MASTER VOL</div>
+                    <div id="volume-db-display" class="font-mono text-base sm:text-lg font-bold led-text led-text-glow">-6.0 dB</div>
+                    <div id="volume-pct-display" class="font-mono text-[11px] text-slate-400">80%</div>
+                </div>
+
+                <!-- Knob Rotativo Interativo -->
+                <div id="volume-knob" class="relative w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-b from-slate-800 to-slate-950 border-2 border-slate-700 shadow-[0_8px_20px_rgba(0,0,0,0.8)] flex items-center justify-center cursor-ns-resize" title="Arraste para cima/baixo ou use a roda do mouse">
+                    <!-- Anel de Progresso SVG -->
+                    <svg class="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 100 100">
+                        <circle cx="50" cy="50" r="44" fill="none" stroke="#1e293b" stroke-width="5" stroke-dasharray="210 300" stroke-linecap="round" transform="rotate(-135 50 50)"></circle>
+                        <circle id="knob-arc" cx="50" cy="50" r="44" fill="none" stroke="var(--led-color)" stroke-width="5" stroke-dasharray="168 300" stroke-linecap="round" transform="rotate(-135 50 50)"></circle>
+                    </svg>
+                    <!-- Botão Interno -->
+                    <div id="knob-dial" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-slate-900 border border-slate-700 flex items-center justify-center relative" style="transform: rotate(80deg);">
+                        <span class="w-1.5 h-3.5 rounded-full led-bg absolute top-1.5"></span>
+                    </div>
+                </div>
+
+                <!-- Slider Fino de Precisão dB -->
+                <div class="flex-1 lg:flex-initial w-full max-w-[180px] lg:max-w-full space-y-1">
+                    <input type="range" id="volume-slider" min="0" max="110" step="1" value="80" oninput="setMasterVolume(this.value)" class="mixer-slider w-full">
+                    <div class="flex justify-between font-mono text-[9px] text-slate-500">
+                        <span>-60dB</span>
+                        <span>0dB</span>
+                        <span>+6dB</span>
+                    </div>
+                </div>
+
+                <!-- Botão MUTE Instantâneo -->
+                <button onclick="toggleMute()" id="btn-mute" class="px-4 py-2.5 lg:w-full rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-mono text-xs font-bold flex items-center justify-center gap-2 transition active:scale-95">
+                    <i id="mute-icon" class="fa-solid fa-volume-high led-text"></i>
+                    <span id="mute-label">MUTE</span>
+                </button>
+            </aside>
+
+        </div>
+    </div>
+
+    <!-- MODAL: CRIAR NOVA PASTA -->
+    <div id="modal-folder" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <h3 class="font-bold text-base text-white flex items-center gap-2">
+                    <i class="fa-solid fa-folder-plus led-text"></i> Criar Nova Pasta
+                </h3>
+                <button onclick="closeCreateFolderModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <input type="text" id="new-folder-input" placeholder="Ex: Viagem, Grave Pesado, Sertanejo..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-slate-500">
+            <div class="flex justify-end gap-2">
+                <button onclick="closeCreateFolderModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-xs font-semibold text-slate-300">Cancelar</button>
+                <button onclick="createManualFolder()" class="px-4 py-2 rounded-xl led-bg text-slate-950 text-xs font-bold">Criar Pasta</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICAÇÃO -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 border led-border px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2.5 text-xs font-medium text-white opacity-0 pointer-events-none transition-all duration-300 translate-y-4">
+        <i class="fa-solid fa-circle-check led-text"></i>
+        <span id="toast-msg">Notificação</span>
+    </div>
+
+    <!-- ÁUDIO ELEMENTO HTML5 PARA ARQUIVOS REAIS -->
+    <audio id="html-audio" crossorigin="anonymous"></audio>
+
+    <script>
+        /* ============================================================================
+           1. ESTADO GLOBAL E DADOS INICIAIS
+           ============================================================================ */
+        const EQ_FREQUENCIES = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+        const EQ_LABELS = ['31Hz', '62Hz', '125Hz', '250Hz', '500Hz', '1kHz', '2kHz', '4kHz', '8kHz', '16kHz'];
+
+        const EQ_PRESETS = {
+            'Flat': [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            'Bass Boost': [8, 7, 5, 2, 0, 0, 0, 1, 2, 2],
+            'Carro / Sub': [10, 8, 4, -1, -2, 0, 2, 4, 6, 7],
+            'Rock': [5, 4, 2, -1, -2, 0, 2, 4, 5, 5],
+            'Pop': [-1, 2, 4, 4, 2, 0, -1, 1, 3, 4],
+            'Eletrônica': [7, 6, 2, 0, -2, 1, 3, 5, 6, 7],
+            'Vocal': [-3, -2, 0, 2, 5, 6, 4, 2, 0, -1],
+            'Custom': [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        };
+
+        let folders = [
+            { id: 'all', name: 'Todas as Músicas', icon: 'fa-layer-group', system: true },
+            { id: 'favorites', name: 'Favoritas', icon: 'fa-heart', system: true },
+            { id: 'demo-dsp', name: 'Demonstração DSP', icon: 'fa-wave-square', system: false }
+        ];
+
+        // Faixas demonstrativas integradas sintetizadas via Web Audio API
+        let tracks = [
+            {
+                id: 'synth-1',
+                title: 'Subwoofer Bass Test 45Hz (Synth)',
+                artist: 'AutoDrive DSP Lab',
+                folderId: 'demo-dsp',
+                duration: 120,
+                isSynth: true,
+                synthStyle: 'bass',
+                format: 'SYNTH 48k',
+                favorite: true
+            },
+            {
+                id: 'synth-2',
+                title: 'Neon Highway Synthwave (Synth)',
+                artist: 'Midnight Cruiser',
+                folderId: 'demo-dsp',
+                duration: 150,
+                isSynth: true,
+                synthStyle: 'synthwave',
+                format: 'SYNTH 48k',
+                favorite: false
+            },
+            {
+                id: 'synth-3',
+                title: 'Deep Electro House Groove (Synth)',
+                artist: 'Club Car Audio',
+                folderId: 'demo-dsp',
+                duration: 135,
+                isSynth: true,
+                synthStyle: 'electro',
+                format: 'SYNTH 48k',
+                favorite: false
+            }
+        ];
+
+        let state = {
+            activeFolderId: 'all',
+            currentTrackId: 'synth-1',
+            isPlaying: false,
+            isShuffle: false,
+            repeatMode: 'all', // 'off' | 'all' | 'one'
+            volumePct: 80,     // 0 a 110 (100 = 0.0 dB, 110 = +6.0 dB)
+            isMuted: false,
+            preAmpDb: 0,
+            bassBoostDb: 0,
+            balance: 0,
+            fader: 0,
+            activePreset: 'Flat',
+            eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            synthTime: 0,
+            settings: {
+                crossfade: 0,
+                compressor: true,
+                fps: 60,
+                theme: 'cyan',
+                brightness: 100,
+                metadata: true
+            }
+        };
+
+        /* ============================================================================
+           2. MOTOR DE ÁUDIO REAL (WEB AUDIO API + DSP)
+           ============================================================================ */
+        let audioCtx = null;
+        let mediaSource = null;
+        let preAmpNode = null;
+        let bassFilterNode = null;
+        let eqFilterNodes = [];
+        let stereoPannerNode = null;
+        let faderGainNode = null;
+        let masterGainNode = null;
+        let compressorNode = null;
+        let analyserL = null;
+        let analyserR = null;
+        let splitterNode = null;
+
+        // Gerador Synth Integrado
+        let synthInterval = null;
+        let synthStep = 0;
+        let synthTimerInterval = null;
+
+        const htmlAudio = document.getElementById('html-audio');
+
+        function initAudioEngine() {
+            if (audioCtx) {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                return;
+            }
+
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AudioContext();
+
+            // Fonte HTML5 Audio
+            mediaSource = audioCtx.createMediaElementSource(htmlAudio);
+
+            // Pré-amplificador
+            preAmpNode = audioCtx.createGain();
+            preAmpNode.gain.value = 1.0;
+
+            // Reforço de Graves (LowShelf 85Hz)
+            bassFilterNode = audioCtx.createBiquadFilter();
+            bassFilterNode.type = 'lowshelf';
+            bassFilterNode.frequency.value = 85;
+            bassFilterNode.gain.value = 0;
+
+            // 10 Bandas Equalizador Gráfico
+            eqFilterNodes = EQ_FREQUENCIES.map((freq, idx) => {
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = idx === 0 ? 'lowshelf' : (idx === EQ_FREQUENCIES.length - 1 ? 'highshelf' : 'peaking');
+                filter.frequency.value = freq;
+                filter.Q.value = 1.4;
+                filter.gain.value = state.eqGains[idx];
+                return filter;
+            });
+
+            // Balanço Estéreo (Left/Right)
+            stereoPannerNode = audioCtx.createStereoPanner();
+            stereoPannerNode.pan.value = 0;
+
+            // Ganho Fader simulado (atenuação sutil nas extremidades)
+            faderGainNode = audioCtx.createGain();
+            faderGainNode.gain.value = 1.0;
+
+            // Compressor / Limitador Dinâmico
+            compressorNode = audioCtx.createDynamicsCompressor();
+            compressorNode.threshold.value = -3;
+            compressorNode.knee.value = 12;
+            compressorNode.ratio.value = 12;
+            compressorNode.attack.value = 0.003;
+            compressorNode.release.value = 0.25;
+
+            // Master Volume Gain
+            masterGainNode = audioCtx.createGain();
+            applyMasterGain();
+
+            // Analisadores L e R para Espectro e VU Meter
+            splitterNode = audioCtx.createChannelSplitter(2);
+            analyserL = audioCtx.createAnalyser();
+            analyserR = audioCtx.createAnalyser();
+            analyserL.fftSize = 256;
+            analyserR.fftSize = 256;
+            analyserL.smoothingTimeConstant = 0.8;
+            analyserR.smoothingTimeConstant = 0.8;
+
+            // Encadeamento DSP:
+            // Source -> PreAmp -> BassBoost -> EQ[0..9] -> StereoPanner -> FaderGain -> (Compressor) -> MasterGain -> Destination
+            mediaSource.connect(preAmpNode);
+            preAmpNode.connect(bassFilterNode);
+
+            let prevNode = bassFilterNode;
+            eqFilterNodes.forEach(node => {
+                prevNode.connect(node);
+                prevNode = node;
+            });
+
+            prevNode.connect(stereoPannerNode);
+            stereoPannerNode.connect(faderGainNode);
+
+            routeDynamicsChain();
+
+            masterGainNode.connect(audioCtx.destination);
+            masterGainNode.connect(splitterNode);
+            splitterNode.connect(analyserL, 0);
+            splitterNode.connect(analyserR, 1);
+        }
+
+        function routeDynamicsChain() {
+            if (!audioCtx || !faderGainNode) return;
+            try { faderGainNode.disconnect(); } catch (e) {}
+            try { compressorNode.disconnect(); } catch (e) {}
+
+            if (state.settings.compressor) {
+                faderGainNode.connect(compressorNode);
+                compressorNode.connect(masterGainNode);
+            } else {
+                faderGainNode.connect(masterGainNode);
+            }
+        }
+
+        /* ============================================================================
+           3. SINTETIZADOR DEMO INTEGRADO (PARA FUNCIONAR SEM ARQUIVOS EXTERNOS)
+           ============================================================================ */
+        function startSynthPlayback(track) {
+            stopSynthPlayback();
+            initAudioEngine();
+
+            const tempoMs = track.synthStyle === 'bass' ? 460 : (track.synthStyle === 'electro' ? 420 : 500);
+            const notesBass = [55, 55, 65.41, 49.00]; // A1, A1, C2, G1
+            const notesLead = [220, 261.63, 329.63, 392.00, 329.63, 293.66, 261.63, 196.00];
+
+            synthStep = 0;
+            const playPulse = () => {
+                if (!state.isPlaying || !audioCtx) return;
+                const now = audioCtx.currentTime;
+
+                // Kick / Sub Bass
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = track.synthStyle === 'bass' ? 'sine' : 'triangle';
+
+                const baseFreq = notesBass[synthStep % notesBass.length];
+                osc.frequency.setValueAtTime(baseFreq * 2.2, now);
+                osc.frequency.exponentialRampToValueAtTime(baseFreq, now + 0.09);
+
+                gain.gain.setValueAtTime(0.55, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + (tempoMs / 1000) * 0.92);
+
+                osc.connect(gain);
+                gain.connect(preAmpNode);
+                osc.start(now);
+                osc.stop(now + (tempoMs / 1000));
+
+                // Melodia Harmônica
+                if (track.synthStyle !== 'bass') {
+                    const leadOsc = audioCtx.createOscillator();
+                    const leadGain = audioCtx.createGain();
+                    leadOsc.type = track.synthStyle === 'synthwave' ? 'sawtooth' : 'square';
+                    leadOsc.frequency.setValueAtTime(notesLead[synthStep % notesLead.length], now);
+
+                    leadGain.gain.setValueAtTime(0.12, now);
+                    leadGain.gain.exponentialRampToValueAtTime(0.001, now + (tempoMs / 1000) * 0.7);
+
+                    leadOsc.connect(leadGain);
+                    leadGain.connect(preAmpNode);
+                    leadOsc.start(now);
+                    leadOsc.stop(now + (tempoMs / 1000) * 0.75);
+                }
+
+                synthStep++;
+            };
+
+            playPulse();
+            synthInterval = setInterval(playPulse, tempoMs);
+
+            synthTimerInterval = setInterval(() => {
+                if (!state.isPlaying) return;
+                state.synthTime++;
+                if (state.synthTime >= track.duration) {
+                    handleTrackEnded();
+                } else {
+                    updateProgressUI(state.synthTime, track.duration);
+                }
+            }, 1000);
+        }
+
+        function stopSynthPlayback() {
+            if (synthInterval) clearInterval(synthInterval);
+            if (synthTimerInterval) clearInterval(synthTimerInterval);
+            synthInterval = null;
+            synthTimerInterval = null;
+        }
+
+        /* ============================================================================
+           4. CONTROLES DE REPRODUÇÃO E CROSSFADE
+           ============================================================================ */
+        function getCurrentTrack() {
+            return tracks.find(t => t.id === state.currentTrackId) || tracks[0];
+        }
+
+        function getVisibleTracks() {
+            const query = (document.getElementById('search-input')?.value || '').toLowerCase().trim();
+            return tracks.filter(t => {
+                const matchFolder =
+                    state.activeFolderId === 'all' ? true :
+                    state.activeFolderId === 'favorites' ? t.favorite :
+                    t.folderId === state.activeFolderId;
+
+                const matchQuery = !query || t.title.toLowerCase().includes(query) || t.artist.toLowerCase().includes(query);
+                return matchFolder && matchQuery;
+            });
+        }
+
+        function playTrackById(trackId, autoPlay = true) {
+            const track = tracks.find(t => t.id === trackId);
+            if (!track) return;
+
+            initAudioEngine();
+
+            // Crossfade suave se configurado
+            if (state.settings.crossfade > 0 && state.isPlaying && masterGainNode) {
+                const fadeSec = Math.min(state.settings.crossfade, 3);
+                const now = audioCtx.currentTime;
+                masterGainNode.gain.setValueAtTime(masterGainNode.gain.value, now);
+                masterGainNode.gain.linearRampToValueAtTime(0.01, now + fadeSec * 0.4);
+                setTimeout(() => applyMasterGain(), fadeSec * 450);
+            }
+
+            state.currentTrackId = track.id;
+            state.synthTime = 0;
+
+            stopSynthPlayback();
+            htmlAudio.pause();
+
+            updatePlayerCardUI(track);
+            renderPlaylist();
+            renderFoldersView();
+
+            if (!autoPlay) {
+                state.isPlaying = false;
+                updatePlayButtonUI();
+                return;
+            }
+
+            state.isPlaying = true;
+            updatePlayButtonUI();
+
+            if (track.isSynth) {
+                startSynthPlayback(track);
+            } else {
+                htmlAudio.src = track.url;
+                htmlAudio.play().catch(err => {
+                    showToast('Erro ao reproduzir arquivo de áudio.');
+                    state.isPlaying = false;
+                    updatePlayButtonUI();
+                });
+            }
+        }
+
+        function togglePlay() {
+            const track = getCurrentTrack();
+            if (!track) {
+                showToast('Nenhuma faixa disponível na fila.');
+                return;
+            }
+
+            initAudioEngine();
+
+            if (state.isPlaying) {
+                state.isPlaying = false;
+                if (track.isSynth) stopSynthPlayback();
+                else htmlAudio.pause();
+            } else {
+                state.isPlaying = true;
+                if (track.isSynth) {
+                    startSynthPlayback(track);
+                } else {
+                    if (!htmlAudio.src) htmlAudio.src = track.url;
+                    htmlAudio.play();
+                }
+            }
+            updatePlayButtonUI();
+        }
+
+        function nextTrack() {
+            const list = getVisibleTracks();
+            if (list.length === 0) return;
+
+            if (state.isShuffle && list.length > 1) {
+                let nextIdx;
+                do {
+                    nextIdx = Math.floor(Math.random() * list.length);
+                } while (list[nextIdx].id === state.currentTrackId);
+                playTrackById(list[nextIdx].id, true);
+                return;
+            }
+
+            const idx = list.findIndex(t => t.id === state.currentTrackId);
+            const nextIdx = (idx + 1) % list.length;
+            playTrackById(list[nextIdx].id, true);
+        }
+
+        function prevTrack() {
+            const track = getCurrentTrack();
+            const currentPos = track?.isSynth ? state.synthTime : htmlAudio.currentTime;
+            if (currentPos > 4) {
+                if (track.isSynth) state.synthTime = 0;
+                else htmlAudio.currentTime = 0;
+                return;
+            }
+
+            const list = getVisibleTracks();
+            if (list.length === 0) return;
+            const idx = list.findIndex(t => t.id === state.currentTrackId);
+            const prevIdx = (idx - 1 + list.length) % list.length;
+            playTrackById(list[prevIdx].id, true);
+        }
+
+        function handleTrackEnded() {
+            if (state.repeatMode === 'one') {
+                playTrackById(state.currentTrackId, true);
+                return;
+            }
+            const list = getVisibleTracks();
+            const idx = list.findIndex(t => t.id === state.currentTrackId);
+            if (state.repeatMode === 'off' && idx === list.length - 1) {
+                state.isPlaying = false;
+                stopSynthPlayback();
+                updatePlayButtonUI();
+                return;
+            }
+            nextTrack();
+        }
+
+        htmlAudio.addEventListener('timeupdate', () => {
+            const track = getCurrentTrack();
+            if (track && !track.isSynth && !isNaN(htmlAudio.duration)) {
+                updateProgressUI(htmlAudio.currentTime, htmlAudio.duration);
+            }
+        });
+
+        htmlAudio.addEventListener('ended', handleTrackEnded);
+
+        document.getElementById('progress-slider').addEventListener('input', (e) => {
+            const track = getCurrentTrack();
+            if (!track) return;
+            const pct = parseFloat(e.target.value) / 100;
+            if (track.isSynth) {
+                state.synthTime = Math.floor(pct * track.duration);
+                updateProgressUI(state.synthTime, track.duration);
+            } else if (!isNaN(htmlAudio.duration)) {
+                htmlAudio.currentTime = pct * htmlAudio.duration;
+            }
+        });
+
+        /* ============================================================================
+           5. CONTROLE DE VOLUME COM ESCALA REAL EM dB (-60.0 dB a +6.0 dB)
+           ============================================================================ */
+        function pctToDb(pct) {
+            if (pct <= 0) return -60.0;
+            if (pct <= 100) {
+                // Curva logarítmica realista: 100% = 0.0 dB, 50% ≈ -12.0 dB, 1% ≈ -40 dB
+                const normalized = pct / 100;
+                return Math.max(-60.0, 20 * Math.log10(normalized));
+            } else {
+                // Boost de 100% a 110% -> 0.0 dB a +6.0 dB
+                return ((pct - 100) / 10) * 6.0;
+            }
+        }
+
+        function dbToLinearGain(db) {
+            if (db <= -60.0) return 0;
+            return Math.pow(10, db / 20);
+        }
+
+        function setMasterVolume(pct) {
+            state.volumePct = Math.max(0, Math.min(110, parseInt(pct)));
+            if (state.volumePct > 0 && state.isMuted) {
+                state.isMuted = false;
+                updateMuteUI();
+            }
+
+            const db = state.isMuted ? -60.0 : pctToDb(state.volumePct);
+            const dbFormatted = db <= -60.0 ? '-∞ dB' : `${db >= 0 ? '+' : ''}${db.toFixed(1)} dB`;
+
+            document.getElementById('volume-slider').value = state.volumePct;
+            document.getElementById('volume-db-display').innerText = dbFormatted;
+            document.getElementById('top-db-badge').innerText = dbFormatted;
+            document.getElementById('volume-pct-display').innerText = `${state.volumePct}%`;
+
+            // Atualiza Knob SVG e rotação
+            const ratio = state.volumePct / 110;
+            const arcLength = ratio * 210;
+            document.getElementById('knob-arc').setAttribute('stroke-dasharray', `${arcLength} 300`);
+            const angle = -135 + ratio * 270;
+            document.getElementById('knob-dial').style.transform = `rotate(${angle}deg)`;
+
+            applyMasterGain();
+        }
+
+        function applyMasterGain() {
+            if (!masterGainNode || !audioCtx) return;
+            const db = state.isMuted ? -60.0 : pctToDb(state.volumePct);
+            const gainVal = dbToLinearGain(db);
+            masterGainNode.gain.setTargetAtTime(gainVal, audioCtx.currentTime, 0.015);
+        }
+
+        function toggleMute() {
+            state.isMuted = !state.isMuted;
+            updateMuteUI();
+            setMasterVolume(state.volumePct);
+            showToast(state.isMuted ? 'Áudio Silenciado (MUTE)' : 'Áudio Restaurado');
+        }
+
+        function updateMuteUI() {
+            const btn = document.getElementById('btn-mute');
+            const icon = document.getElementById('mute-icon');
+            const label = document.getElementById('mute-label');
+            if (state.isMuted) {
+                btn.classList.add('bg-red-500/20', 'border-red-500', 'text-red-400');
+                icon.className = 'fa-solid fa-volume-xmark text-red-400';
+                label.innerText = 'MUTADO';
+            } else {
+                btn.classList.remove('bg-red-500/20', 'border-red-500', 'text-red-400');
+                icon.className = 'fa-solid fa-volume-high led-text';
+                label.innerText = 'MUTE';
+            }
+        }
+
+        // Interação Mouse/Touch no Knob Rotativo
+        (function setupVolumeKnob() {
+            const knob = document.getElementById('volume-knob');
+            let dragging = false;
+            let startY = 0;
+            let startVol = 80;
+
+            knob.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const delta = e.deltaY < 0 ? 3 : -3;
+                setMasterVolume(state.volumePct + delta);
+            });
+
+            const onStart = (clientY) => {
+                dragging = true;
+                startY = clientY;
+                startVol = state.volumePct;
+            };
+            const onMove = (clientY) => {
+                if (!dragging) return;
+                const diff = Math.round((startY - clientY) * 0.6);
+                setMasterVolume(startVol + diff);
+            };
+            const onEnd = () => { dragging = false; };
+
+            knob.addEventListener('mousedown', (e) => onStart(e.clientY));
+            window.addEventListener('mousemove', (e) => onMove(e.clientY));
+            window.addEventListener('mouseup', onEnd);
+
+            knob.addEventListener('touchstart', (e) => onStart(e.touches[0].clientY), { passive: true });
+            window.addEventListener('touchmove', (e) => { if (dragging) onMove(e.touches[0].clientY); }, { passive: true });
+            window.addEventListener('touchend', onEnd);
+        })();
+
+        /* ============================================================================
+           6. MESA DE SOM & EQUALIZADOR 10 BANDAS
+           ============================================================================ */
+        function buildMixerUI() {
+            // Presets
+            const presetsContainer = document.getElementById('eq-presets-container');
+            presetsContainer.innerHTML = Object.keys(EQ_PRESETS).map(name => `
+                <button onclick="applyEqPreset('${name}')" id="preset-btn-${name}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${state.activePreset === name ? 'led-soft-bg led-border led-text' : 'bg-slate-800/80 border-slate-700 text-slate-300 hover:bg-slate-700'}">
+                    ${name}
+                </button>
+            `).join('');
+
+            // 10 Bandas
+            const bandsContainer = document.getElementById('eq-bands-container');
+            bandsContainer.innerHTML = EQ_LABELS.map((label, idx) => `
+                <div class="flex flex-col items-center">
+                    <span id="eq-val-${idx}" class="font-mono text-[10px] led-text font-bold mb-1">0dB</span>
+                    <div class="eq-fader-wrapper">
+                        <input type="range" id="eq-slider-${idx}" min="-12" max="12" step="0.5" value="${state.eqGains[idx]}" oninput="setEqBand(${idx}, this.value)" class="eq-vertical">
+                    </div>
+                    <span class="font-mono text-[10px] text-slate-400 mt-1">${label}</span>
+                </div>
+            `).join('');
+        }
+
+        function setEqBand(idx, val) {
+            const num = parseFloat(val);
+            state.eqGains[idx] = num;
+            document.getElementById(`eq-val-${idx}`).innerText = `${num > 0 ? '+' : ''}${num}dB`;
+            if (eqFilterNodes[idx] && audioCtx) {
+                eqFilterNodes[idx].gain.setTargetAtTime(num, audioCtx.currentTime, 0.02);
+            }
+            state.activePreset = 'Custom';
+            document.getElementById('active-eq-label').innerText = 'Custom';
+            highlightActivePresetBtn('Custom');
+        }
+
+        function applyEqPreset(presetName) {
+            const values = EQ_PRESETS[presetName];
+            if (!values) return;
+            state.activePreset = presetName;
+            document.getElementById('active-eq-label').innerText = presetName;
+            highlightActivePresetBtn(presetName);
+
+            values.forEach((val, idx) => {
+                state.eqGains[idx] = val;
+                const slider = document.getElementById(`eq-slider-${idx}`);
+                const label = document.getElementById(`eq-val-${idx}`);
+                if (slider) slider.value = val;
+                if (label) label.innerText = `${val > 0 ? '+' : ''}${val}dB`;
+                if (eqFilterNodes[idx] && audioCtx) {
+                    eqFilterNodes[idx].gain.setTargetAtTime(val, audioCtx.currentTime, 0.02);
+                }
+            });
+            showToast(`Equalizador: ${presetName}`);
+        }
+
+        function highlightActivePresetBtn(activeName) {
+            Object.keys(EQ_PRESETS).forEach(name => {
+                const btn = document.getElementById(`preset-btn-${name}`);
+                if (!btn) return;
+                if (name === activeName) {
+                    btn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition led-soft-bg led-border led-text';
+                } else {
+                    btn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition bg-slate-800/80 border-slate-700 text-slate-300 hover:bg-slate-700';
+                }
+            });
+        }
+
+        function setPreAmp(val) {
+            state.preAmpDb = parseFloat(val);
+            document.getElementById('preamp-val').innerText = `${state.preAmpDb > 0 ? '+' : ''}${state.preAmpDb.toFixed(1)} dB`;
+            if (preAmpNode && audioCtx) {
+                preAmpNode.gain.setTargetAtTime(dbToLinearGain(state.preAmpDb), audioCtx.currentTime, 0.02);
+            }
+        }
+
+        function setBassBoost(val) {
+            state.bassBoostDb = parseFloat(val);
+            document.getElementById('bassboost-val').innerText = `+${state.bassBoostDb.toFixed(1)} dB`;
+            if (bassFilterNode && audioCtx) {
+                bassFilterNode.gain.setTargetAtTime(state.bassBoostDb, audioCtx.currentTime, 0.02);
+            }
+        }
+
+        function setBalance(val) {
+            state.balance = parseFloat(val);
+            const pct = Math.round(state.balance * 100);
+            document.getElementById('balance-val').innerText =
+                pct === 0 ? 'Centro (0)' : (pct < 0 ? `Esq ${Math.abs(pct)}%` : `Dir ${pct}%`);
+            if (stereoPannerNode && audioCtx) {
+                stereoPannerNode.pan.setTargetAtTime(state.balance, audioCtx.currentTime, 0.02);
+            }
+            updateCabinDiagram();
+        }
+
+        function setFader(val) {
+            state.fader = parseFloat(val);
+            const pct = Math.round(state.fader * 100);
+            document.getElementById('fader-val').innerText =
+                pct === 0 ? 'Centro (0)' : (pct < 0 ? `Frente ${Math.abs(pct)}%` : `Traseira ${pct}%`);
+
+            const frontPct = Math.round(50 - state.fader * 50);
+            const rearPct = 100 - frontPct;
+            document.getElementById('cabin-front-pct').innerText = `${frontPct}%`;
+            document.getElementById('cabin-rear-pct').innerText = `${rearPct}%`;
+
+            if (faderGainNode && audioCtx) {
+                const attenuation = 1 - Math.abs(state.fader) * 0.25;
+                faderGainNode.gain.setTargetAtTime(attenuation, audioCtx.currentTime, 0.02);
+            }
+            updateCabinDiagram();
+        }
+
+        function updateCabinDiagram() {
+            const dot = document.getElementById('cabin-focus-dot');
+            const x = state.balance * 22;
+            const y = state.fader * 32;
+            dot.style.transform = `translate(${x}px, ${y}px)`;
+        }
+
+        /* ============================================================================
+           7. PLAYLIST, PASTAS INDIVIDUAIS E IMPORTAÇÃO DE ARQUIVOS REAIS
+           ============================================================================ */
+        document.getElementById('file-input').addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                importAudioFiles(Array.from(e.target.files), false);
+                e.target.value = '';
+            }
+        });
+
+        document.getElementById('folder-input').addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                importAudioFiles(Array.from(e.target.files), true);
+                e.target.value = '';
+            }
+        });
+
+        // Suporte Drag & Drop global na área principal
+        const dropZone = document.getElementById('drop-zone');
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drop-active');
+        });
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('drop-active');
+        });
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drop-active');
+            if (e.dataTransfer.files.length > 0) {
+                importAudioFiles(Array.from(e.dataTransfer.files), true);
+            }
+        });
+
+        function importAudioFiles(fileList, detectSubfolders) {
+            const audioFiles = fileList.filter(f => f.type.startsWith('audio/') || /\.(mp3|wav|ogg|flac|m4a|aac)$/i.test(f.name));
+            if (audioFiles.length === 0) {
+                showToast('Nenhum arquivo de áudio válido encontrado.');
+                return;
+            }
+
+            let targetFolderId = state.activeFolderId !== 'all' && state.activeFolderId !== 'favorites'
+                ? state.activeFolderId
+                : null;
+
+            let addedCount = 0;
+
+            audioFiles.forEach(file => {
+                let folderId = targetFolderId || 'imported-default';
+
+                // Detecta nome da pasta via webkitRelativePath
+                if (detectSubfolders && file.webkitRelativePath) {
+                    const parts = file.webkitRelativePath.split('/');
+                    if (parts.length > 1) {
+                        const folderName = parts[parts.length - 2];
+                        folderId = ensureFolderExists(folderName);
+                    }
+                } else if (!targetFolderId) {
+                    folderId = ensureFolderExists('Músicas Importadas');
+                }
+
+                const ext = file.name.split('.').pop().toUpperCase();
+                const cleanName = file.name.replace(/\.[^/.]+$/, '');
+                let artist = 'Artista Desconhecido';
+                let title = cleanName;
+
+                if (cleanName.includes(' - ')) {
+                    const split = cleanName.split(' - ');
+                    artist = split[0].trim();
+                    title = split.slice(1).join(' - ').trim();
+                }
+
+                const objectUrl = URL.createObjectURL(file);
+                const newTrack = {
+                    id: 'local-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+                    title,
+                    artist,
+                    folderId,
+                    duration: 0,
+                    isSynth: false,
+                    url: objectUrl,
+                    format: ext,
+                    favorite: false
+                };
+
+                // Lê duração real via elemento Audio temporário
+                const probe = new Audio(objectUrl);
+                probe.addEventListener('loadedmetadata', () => {
+                    newTrack.duration = Math.floor(probe.duration) || 0;
+                    renderPlaylist();
+                    renderFoldersView();
+                });
+
+                tracks.push(newTrack);
+                addedCount++;
+            });
+
+            renderPlaylist();
+            renderFoldersView();
+            showToast(`${addedCount} faixa(s) carregada(s) com sucesso!`);
+        }
+
+        function ensureFolderExists(folderName) {
+            const slug = 'folder-' + folderName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+            if (!folders.some(f => f.id === slug)) {
+                folders.push({ id: slug, name: folderName, icon: 'fa-folder', system: false });
+            }
+            return slug;
+        }
+
+        function selectFolder(folderId) {
+            state.activeFolderId = folderId;
+            const folder = folders.find(f => f.id === folderId);
+            document.getElementById('quick-playlist-title').innerText = folder ? folder.name : 'Todas as Músicas';
+            renderPlaylist();
+            renderFoldersView();
+        }
+
+        function toggleFavoriteCurrent() {
+            const track = getCurrentTrack();
+            if (!track) return;
+            toggleFavoriteTrack(track.id);
+        }
+
+        function toggleFavoriteTrack(trackId) {
+            const track = tracks.find(t => t.id === trackId);
+            if (!track) return;
+            track.favorite = !track.favorite;
+            updatePlayerCardUI(getCurrentTrack());
+            renderPlaylist();
+            renderFoldersView();
+            showToast(track.favorite ? 'Adicionada às Favoritas' : 'Removida das Favoritas');
+        }
+
+        function removeTrack(trackId) {
+            const idx = tracks.findIndex(t => t.id === trackId);
+            if (idx === -1) return;
+            const wasCurrent = tracks[idx].id === state.currentTrackId;
+            tracks.splice(idx, 1);
+
+            if (wasCurrent) {
+                stopSynthPlayback();
+                htmlAudio.pause();
+                state.isPlaying = false;
+                updatePlayButtonUI();
+                if (tracks.length > 0) {
+                    state.currentTrackId = tracks[0].id;
+                    updatePlayerCardUI(tracks[0]);
+                }
+            }
+            renderPlaylist();
+            renderFoldersView();
+            showToast('Faixa removida da playlist');
+        }
+
+        function sortTracks(criteria) {
+            if (criteria === 'title-asc') tracks.sort((a, b) => a.title.localeCompare(b.title));
+            else if (criteria === 'title-desc') tracks.sort((a, b) => b.title.localeCompare(a.title));
+            else if (criteria === 'artist') tracks.sort((a, b) => a.artist.localeCompare(b.artist));
+            renderPlaylist();
+            renderFoldersView();
+        }
+
+        function playFolderAll() {
+            const list = getVisibleTracks();
+            if (list.length > 0) {
+                playTrackById(list[0].id, true);
+                switchView('player');
+            } else {
+                showToast('Esta pasta está vazia.');
+            }
+        }
+
+        function openCreateFolderModal() {
+            const modal = document.getElementById('modal-folder');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('new-folder-input').focus();
+        }
+
+        function closeCreateFolderModal() {
+            const modal = document.getElementById('modal-folder');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function createManualFolder() {
+            const input = document.getElementById('new-folder-input');
+            const name = input.value.trim();
+            if (!name) return;
+            const id = ensureFolderExists(name);
+            input.value = '';
+            closeCreateFolderModal();
+            selectFolder(id);
+            showToast(`Pasta "${name}" criada!`);
+        }
+
+        /* ============================================================================
+           8. RENDERIZAÇÃO DE UI (PLAYER, PLAYLIST, PASTAS, MODOS)
+           ============================================================================ */
+        function renderPlaylist() {
+            const list = getVisibleTracks();
+            const container = document.getElementById('player-playlist-list');
+            document.getElementById('quick-playlist-count').innerText = list.length;
+
+            if (list.length === 0) {
+                container.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-center p-4 text-slate-500 text-xs">
+                        <i class="fa-solid fa-music text-2xl mb-2 opacity-40"></i>
+                        <p>Nenhuma música encontrada nesta pasta.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = list.map((track, i) => {
+                const active = track.id === state.currentTrackId;
+                return `
+                    <div onclick="playTrackById('${track.id}', true)" class="p-2.5 rounded-xl flex items-center justify-between gap-2 cursor-pointer transition border ${active ? 'led-soft-bg led-border text-white' : 'bg-slate-950/50 hover:bg-slate-800/70 border-transparent text-slate-300'}">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-6 text-center font-mono text-[11px] ${active ? 'led-text font-bold' : 'text-slate-500'}">
+                                ${active && state.isPlaying ? '<i class="fa-solid fa-volume-high animate-pulse"></i>' : (i + 1)}
+                            </span>
+                            <div class="min-w-0">
+                                <div class="text-xs font-semibold truncate ${active ? 'led-text' : ''}">${track.title}</div>
+                                <div class="text-[10px] text-slate-400 truncate">${track.artist}</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="font-mono text-[10px] text-slate-500">${formatTime(track.duration)}</span>
+                            <button onclick="event.stopPropagation(); toggleFavoriteTrack('${track.id}')" class="text-xs ${track.favorite ? 'text-rose-500' : 'text-slate-600 hover:text-slate-300'}">
+                                <i class="${track.favorite ? 'fa-solid' : 'fa-regular'} fa-heart"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderFoldersView() {
+            const grid = document.getElementById('folders-grid');
+            grid.innerHTML = folders.map(f => {
+                const count = f.id === 'all' ? tracks.length :
+                    (f.id === 'favorites' ? tracks.filter(t => t.favorite).length :
+                    tracks.filter(t => t.folderId === f.id).length);
+                const isActive = state.activeFolderId === f.id;
+                return `
+                    <div onclick="selectFolder('${f.id}')" class="p-3.5 rounded-2xl border cursor-pointer transition flex flex-col justify-between ${isActive ? 'led-soft-bg led-border' : 'bg-slate-950/70 border-slate-800 hover:border-slate-700'}">
+                        <div class="flex items-center justify-between mb-2">
+                            <i class="fa-solid ${f.icon} text-lg ${isActive ? 'led-text' : 'text-slate-400'}"></i>
+                            <span class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-slate-900 text-slate-300">${count}</span>
+                        </div>
+                        <div class="font-bold text-xs text-white truncate">${f.name}</div>
+                    </div>
+                `;
+            }).join('');
+
+            const activeFolder = folders.find(f => f.id === state.activeFolderId);
+            const list = getVisibleTracks();
+            document.getElementById('folder-detail-title').innerText = activeFolder ? activeFolder.name : 'Todas as Músicas';
+            document.getElementById('folder-detail-count').innerText = `${list.length} faixas`;
+
+            const tbody = document.getElementById('folders-track-tbody');
+            tbody.innerHTML = list.map((t, idx) => {
+                const folderObj = folders.find(f => f.id === t.folderId);
+                const isCurrent = t.id === state.currentTrackId;
+                return `
+                    <tr class="hover:bg-slate-900/60 transition ${isCurrent ? 'led-soft-bg' : ''}">
+                        <td class="p-2.5 font-mono text-slate-400">${idx + 1}</td>
+                        <td class="p-2.5">
+                            <div class="font-semibold ${isCurrent ? 'led-text' : 'text-slate-200'}">${t.title}</div>
+                            <div class="text-[11px] text-slate-500">${t.artist}</div>
+                        </td>
+                        <td class="p-2.5 hidden sm:table-cell text-slate-400">${folderObj ? folderObj.name : '-'}</td>
+                        <td class="p-2.5 font-mono text-slate-400">${formatTime(t.duration)}</td>
+                        <td class="p-2.5 text-right space-x-1">
+                            <button onclick="playTrackById('${t.id}', true); switchView('player');" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 led-text font-semibold transition">
+                                <i class="fa-solid fa-play"></i>
+                            </button>
+                            <button onclick="removeTrack('${t.id}')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-red-500/20 text-slate-400 hover:text-red-400 transition" title="Remover">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function updatePlayerCardUI(track) {
+            if (!track) return;
+            document.getElementById('player-title').innerText = track.title;
+            document.getElementById('player-artist').innerText = track.artist;
+            document.getElementById('track-format-badge').innerText = track.format || 'AUDIO';
+
+            const folder = folders.find(f => f.id === track.folderId);
+            document.getElementById('player-folder-tag').innerHTML = `<i class="fa-solid fa-folder mr-1 led-text"></i> ${folder ? folder.name : 'Biblioteca'}`;
+
+            const favBtn = document.getElementById('btn-fav-current');
+            favBtn.innerHTML = track.favorite
+                ? '<i class="fa-solid fa-heart text-rose-500"></i>'
+                : '<i class="fa-regular fa-heart"></i>';
+
+            updateProgressUI(0, track.duration);
+        }
+
+        function updatePlayButtonUI() {
+            const icon = document.getElementById('play-pause-icon');
+            const disc = document.getElementById('album-disc');
+            if (state.isPlaying) {
+                icon.className = 'fa-solid fa-pause';
+                disc.classList.remove('disc-paused');
+            } else {
+                icon.className = 'fa-solid fa-play ml-1';
+                disc.classList.add('disc-paused');
+            }
+            renderPlaylist();
+        }
+
+        function updateProgressUI(curr, total) {
+            document.getElementById('time-current').innerText = formatTime(curr);
+            document.getElementById('time-total').innerText = formatTime(total);
+            const pct = total > 0 ? (curr / total) * 100 : 0;
+            document.getElementById('progress-slider').value = pct;
+        }
+
+        function toggleShuffle() {
+            state.isShuffle = !state.isShuffle;
+            const btn = document.getElementById('btn-shuffle');
+            btn.classList.toggle('led-text', state.isShuffle);
+            btn.classList.toggle('led-border', state.isShuffle);
+            btn.classList.toggle('led-soft-bg', state.isShuffle);
+            showToast(state.isShuffle ? 'Reprodução Aleatória ATIVADA' : 'Reprodução Aleatória DESATIVADA');
+        }
+
+        function cycleRepeat() {
+            const modes = ['all', 'one', 'off'];
+            state.repeatMode = modes[(modes.indexOf(state.repeatMode) + 1) % modes.length];
+            const btn = document.getElementById('btn-repeat');
+            const badge = document.getElementById('repeat-one-badge');
+
+            if (state.repeatMode === 'off') {
+                btn.classList.remove('led-text', 'led-border', 'led-soft-bg');
+                badge.classList.add('hidden');
+                showToast('Repetição DESLIGADA');
+            } else if (state.repeatMode === 'all') {
+                btn.classList.add('led-text', 'led-border', 'led-soft-bg');
+                badge.classList.add('hidden');
+                showToast('Repetir Toda a Playlist');
+            } else {
+                btn.classList.add('led-text', 'led-border', 'led-soft-bg');
+                badge.classList.remove('hidden');
+                showToast('Repetir Faixa Atual (1)');
+            }
+        }
+
+        function switchView(viewName) {
+            ['player', 'folders', 'mixer', 'settings'].forEach(v => {
+                document.getElementById(`view-${v}`).classList.add('hidden');
+                const nav = document.getElementById(`nav-${v}`);
+                nav.className = 'nav-btn group flex flex-col items-center justify-center w-16 h-14 sm:w-20 sm:h-16 rounded-2xl bg-slate-900/60 border border-transparent text-slate-400 hover:text-slate-100 hover:bg-slate-800/80 transition';
+            });
+            document.getElementById(`view-${viewName}`).classList.remove('hidden');
+            const activeNav = document.getElementById(`nav-${viewName}`);
+            activeNav.className = 'nav-btn group flex flex-col items-center justify-center w-16 h-14 sm:w-20 sm:h-16 rounded-2xl led-soft-bg border led-border led-text transition';
+        }
+
+        /* ============================================================================
+           9. CONFIGURAÇÕES DO SISTEMA & TEMAS LED
+           ============================================================================ */
+        function setLedTheme(theme) {
+            state.settings.theme = theme;
+            if (theme === 'cyan') document.documentElement.removeAttribute('data-theme');
+            else document.documentElement.setAttribute('data-theme', theme);
+            saveSettingsToStorage();
+        }
+
+        function updateSetting(key, value) {
+            if (key === 'crossfade') {
+                state.settings.crossfade = parseInt(value);
+                document.getElementById('setting-crossfade-val').innerText = `${value}s`;
+            } else if (key === 'compressor') {
+                state.settings.compressor = Boolean(value);
+                document.getElementById('limiter-indicator').innerText = value ? 'LIMITER ON' : 'LIMITER OFF';
+                document.getElementById('limiter-indicator').className = value
+                    ? 'px-2 py-0.5 rounded bg-slate-950/80 border border-slate-800 text-emerald-400'
+                    : 'px-2 py-0.5 rounded bg-slate-950/80 border border-slate-800 text-slate-500';
+                routeDynamicsChain();
+            } else if (key === 'fps') {
+                state.settings.fps = parseInt(value);
+            } else if (key === 'brightness') {
+                state.settings.brightness = parseInt(value);
+                document.getElementById('setting-brightness-val').innerText = `${value}%`;
+                document.documentElement.style.setProperty('--screen-brightness', value / 100);
+            } else if (key === 'metadata') {
+                state.settings.metadata = Boolean(value);
+                document.getElementById('metadata-bar').classList.toggle('hidden', !value);
+            }
+            saveSettingsToStorage();
+        }
+
+        function saveSettingsToStorage() {
+            try {
+                localStorage.setItem('autodrive_dsp_settings', JSON.stringify(state.settings));
+            } catch (e) {}
+        }
+
+        function loadSettingsFromStorage() {
+            try {
+                const raw = localStorage.getItem('autodrive_dsp_settings');
+                if (!raw) return;
+                const saved = JSON.parse(raw);
+                Object.assign(state.settings, saved);
+                setLedTheme(state.settings.theme);
+                document.getElementById('setting-crossfade').value = state.settings.crossfade;
+                document.getElementById('setting-crossfade-val').innerText = `${state.settings.crossfade}s`;
+                document.getElementById('setting-compressor').checked = state.settings.compressor;
+                document.getElementById('setting-fps').value = state.settings.fps;
+                document.getElementById('setting-brightness').value = state.settings.brightness;
+                updateSetting('brightness', state.settings.brightness);
+                document.getElementById('setting-metadata').checked = state.settings.metadata;
+                updateSetting('metadata', state.settings.metadata);
+            } catch (e) {}
+        }
+
+        function resetAllSettings() {
+            localStorage.removeItem('autodrive_dsp_settings');
+            setLedTheme('cyan');
+            applyEqPreset('Flat');
+            setPreAmp(0);
+            setBassBoost(0);
+            setBalance(0);
+            setFader(0);
+            document.getElementById('preamp-slider').value = 0;
+            document.getElementById('bassboost-slider').value = 0;
+            document.getElementById('balance-slider').value = 0;
+            document.getElementById('fader-sli
